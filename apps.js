@@ -1,143 +1,112 @@
 var createError = require("http-errors");
 var express = require("express");
+var path = require("path");
+var cookieParser = require("cookie-parser");
+var logger = require("morgan");
+
+var indexRouter = require("./routes/index");
+var usersRouter = require("./routes/users");
 
 var app = express();
 
+// view engine setup
+// app.set("views", path.join(__dirname, "views"));
+// app.set("view engine", "jade");
+
+// app.use(logger("dev"));
 app.use(express.json());
+// app.use(express.urlencoded({ extended: false }));
+// app.use(cookieParser());
+// app.use(express.static(path.join(__dirname, "public")));
 
-const products = [];
-app.get("/products", (req, res, next) => {
-  res.send(products);
+const todo = [];
+app.get("/", (req, res, next) => {
+  res.send(todo);
 });
 
-app.post("/products", (req, res, next) => {
-  const id = Math.floor(Math.random() * 1000000);
-  const productName = req.body.productName;
-  const cost = req.body.cost;
-  const stockStatus = req.body.stockStatus;
-
-  const validStatuses = ["in-stock", "low-stock", "out-of-stock"];
-  if (!validStatuses.includes(stockStatus)) {
-    res.status(400).send("Invalid stock status");
-    return;
-  }
-
-  products.push({
-    id,
-    productName,
-    cost,
-    stockStatus,
-    createdAt: new Date(),
-  });
-
-  res.status(201).send({ message: "Product added successfully", products });
+app.post("/todo", (req, res, next) => {
+  const id = Math.floor(Math.random() * 10000);
+  const title = req.body.title;
+  const description = req.body.description;
+  const isDone = false;
+  todo.push({ id, title, description, isDone: false });
+  res.status(201).send({ message: "Todo added successfullly", todo });
 });
 
-app.get("/products/:id", (req, res, next) => {
-  const id = req.params.id;
-  let productFound;
+app.get("/:id", (req, res, next) => {
+  const id = res.params.id;
+  let todoFound;
 
-  for (let i = 0; i < products.length; i++) {
-    if (products[i].id == id) {
-      productFound = products[i];
-      break;
+  for (let i = 0; i < todo.length; i++) {
+    if (todo[i].id == id) {
+      todoFound = todo[i];
+      return;
     }
   }
-
-  if (!productFound) {
-    res.status(404).send(`Product with ID ${id} not found`);
+  if (!todoFound) {
+    res.status(404).send("Todo doesn't exist ");
     return;
   }
 
   res.send({
-    message: "Product retrieved successfully",
-    productFound,
+    message: "Details of this particualr todo",
+    todoFound,
   });
 });
 
-app.patch("/products/:id", (req, res, next) => {
+app.patch("/:id", (req, res, next) => {
   const id = req.params.id;
-  const productName = req.body.productName;
-  const cost = req.body.cost;
-  const createdAt = req.body.createdAt;
+  const isDone = req.body.isDone;
 
-  let productFound = false;
+  const updatedTodo = [];
 
-  for (let i = 0; i < products.length; i++) {
-    if (products[i].id == id) {
-      if (productName) products[i].productName = productName;
-      if (cost) products[i].cost = cost;
-      if (createdAt) products[i].createdAt = new Date(createdAt);
-      productFound = true;
-      break;
+  for (let i = 0; i < todo.length; i++) {
+    if (todo.id == id) {
+      todo[i].isDone = isDone;
     }
+    updatedTodo = todo[i];
   }
-
-  if (!productFound) {
-    res.status(404).send(`Product with ID ${id} is not available`);
-    return;
-  }
-
+  todo = updatedTodo;
   res.send({
-    message: "Product updated successfully",
-    products,
+    message: "Todo updated successfully",
+    todo,
   });
 });
 
-app.patch("/products/:id/:status", (req, res, next) => {
+app.delete("/:id", (req, res, nest) => {
   const id = req.params.id;
-  const newStatus = req.params.status;
+  const updatedTodo = [];
+  let deletedTodo;
 
-  const validStatuses = ["in-stock", "low-stock", "out-of-stock"];
-  if (!validStatuses.includes(newStatus)) {
-    res.status(400).send("Invalid stock status");
-    return;
-  }
-
-  let productFound = false;
-
-  for (let i = 0; i < products.length; i++) {
-    if (products[i].id == id) {
-      products[i].stockStatus = newStatus;
-      productFound = true;
-      break;
-    }
-  }
-
-  if (!productFound) {
-    res.status(404).send(`Product with ID ${id} is not available`);
-    return;
-  }
-
-  res.send({
-    message: "Product stock status updated successfully",
-    products,
-  });
-});
-
-app.delete("/products/:id", (req, res, next) => {
-  const id = req.params.id;
-  const updatedProducts = [];
-  let deletedProduct;
-
-  for (let i = 0; i < products.length; i++) {
-    if (products[i].id != id) {
-      updatedProducts.push(products[i]);
+  for (let i = 0; i < todo.length; i++) {
+    if (todo[i].id != id) {
+      updatedTodo.push(todo[i]);
     } else {
-      deletedProduct = products[i];
+      deletedTodo = todo[i];
     }
   }
-
-  if (!deletedProduct) {
-    res.status(404).send(`Product with ID ${id} not found`);
-    return;
-  }
-
-  products.length = 0;
-  products.push(...updatedProducts);
-
-  res.send({ message: "Product deleted successfully", deletedProduct });
+  todo = updatedTodo;
+  res.send({ message: "Todo deleted successfully", deletedTodo });
 });
+
+// app.use("/", indexRouter);
+// app.use("/users", usersRouter);
+
+// catch 404 and forward to error handler
+// app.use(function (req, res, next) {
+//   next(createError(404));
+// });
+
+// error handler
+// app.use(function (err, req, res, next) {
+//   // set locals, only providing error in development
+//   res.locals.message = err.message;
+//   res.locals.error = req.app.get("env") === "development" ? err : {};
+
+//   // render the error page
+//   res.status(err.status || 500);
+//   res.render("error");
+// });
 
 app.listen(3000, () => {
   console.log("server has started on port 3000");
