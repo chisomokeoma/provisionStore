@@ -1,153 +1,142 @@
-const express = require("express");
-const app = express();
+var createError = require("http-errors");
+var express = require("express");
+
+var app = express();
 
 app.use(express.json());
 
-let products = [];
+const products = [];
+app.get("/products", (req, res, next) => {
+  res.send(products);
+});
 
-function generateProductId() {
-  return Math.floor(Math.random() * 1000000);
-}
+app.post("/products", (req, res, next) => {
+  const id = Math.floor(Math.random() * 1000000);
+  const productName = req.body.productName;
+  const cost = req.body.cost;
+  const stockStatus = req.body.stockStatus;
 
-function isValidStockStatus(status) {
   const validStatuses = ["in-stock", "low-stock", "out-of-stock"];
-  return validStatuses.includes(status);
-}
-
-function findProductById(id) {
-  return products.find((product) => product.id == id);
-}
-
-app.get("/products", (req, res) => {
-  res.json({
-    success: true,
-    data: products,
-    message: "Products added successfully",
-  });
-});
-
-app.get("/products/:id", (req, res) => {
-  const { id } = req.params;
-  const product = findProductById(id);
-
-  if (!product) {
-    return res.status(404).send({
-      success: false,
-      message: `Product with ID ${id} not found`,
-    });
+  if (!validStatuses.includes(stockStatus)) {
+    res.status(400).send("Invalid stock status");
+    return;
   }
 
-  res.json({
-    success: true,
-    data: product,
-    message: "Product retrieved successfully",
-  });
-});
-
-app.post("/products", (req, res) => {
-  const { productName, cost, stockStatus } = req.body;
-
-  if (!productName || !cost || !stockStatus) {
-    return res.status(400).send({
-      message:
-        "Missing required fields: productName, cost, and stockStatus are required",
-    });
-  }
-
-  if (!isValidStockStatus(stockStatus)) {
-    return res.status(400).send({
-      message:
-        "Invalid stock status. Must be 'in-stock', 'low-stock', or 'out-of-stock'",
-    });
-  }
-
-  const newProduct = {
-    id: generateProductId(),
+  products.push({
+    id,
     productName,
-    cost: parseFloat(cost),
+    cost,
     stockStatus,
     createdAt: new Date(),
-  };
+  });
 
-  products.push(newProduct);
+  res.status(201).send({ message: "Product added successfully", products });
+});
 
-  res.status(201).send({
-    message: "Product added successfully",
-    newProduct,
+app.get("/products/:id", (req, res, next) => {
+  const id = req.params.id;
+  let productFound;
+
+  for (let i = 0; i < products.length; i++) {
+    if (products[i].id == id) {
+      productFound = products[i];
+      break;
+    }
+  }
+
+  if (!productFound) {
+    res.status(404).send(`Product with ID ${id} not found`);
+    return;
+  }
+
+  res.send({
+    message: "Product retrieved successfully",
+    productFound,
   });
 });
 
-app.patch("/products/:id", (req, res) => {
-  const { id } = req.params;
-  const { productName, cost, createdAt } = req.body;
+app.patch("/products/:id", (req, res, next) => {
+  const id = req.params.id;
+  const productName = req.body.productName;
+  const cost = req.body.cost;
+  const createdAt = req.body.createdAt;
 
-  const product = findProductById(id);
+  let productFound = false;
 
-  if (!product) {
-    return res.status(404).send({
-      success: false,
-      message: `Product with ID ${id} is not available`,
-    });
+  for (let i = 0; i < products.length; i++) {
+    if (products[i].id == id) {
+      if (productName) products[i].productName = productName;
+      if (cost) products[i].cost = cost;
+      if (createdAt) products[i].createdAt = new Date(createdAt);
+      productFound = true;
+      break;
+    }
   }
 
-  if (productName !== undefined) {
-    product.productName = productName;
-  }
-  if (cost !== undefined) {
-    product.cost = parseFloat(cost);
-  }
-  if (createdAt !== undefined) {
-    product.createdAt = new Date(createdAt);
+  if (!productFound) {
+    res.status(404).send(`Product with ID ${id} is not available`);
+    return;
   }
 
   res.send({
     message: "Product updated successfully",
-    product,
+    products,
   });
 });
 
-app.patch("/products/:id/:status", (req, res) => {
-  const { id, status } = req.params;
+app.patch("/products/:id/:status", (req, res, next) => {
+  const id = req.params.id;
+  const newStatus = req.params.status;
 
-  if (!isValidStockStatus(status)) {
-    return res.status(400).send({
-      message:
-        "Invalid stock status. Must be 'in-stock', 'low-stock', or 'out-of-stock'",
-    });
+  const validStatuses = ["in-stock", "low-stock", "out-of-stock"];
+  if (!validStatuses.includes(newStatus)) {
+    res.status(400).send("Invalid stock status");
+    return;
   }
 
-  const product = findProductById(id);
+  let productFound = false;
 
-  if (!product) {
-    return res.status(404).json({
-      success: false,
-      message: `Product with ID ${id} is not available`,
-    });
+  for (let i = 0; i < products.length; i++) {
+    if (products[i].id == id) {
+      products[i].stockStatus = newStatus;
+      productFound = true;
+      break;
+    }
   }
 
-  product.stockStatus = status;
+  if (!productFound) {
+    res.status(404).send(`Product with ID ${id} is not available`);
+    return;
+  }
 
   res.send({
     message: "Product stock status updated successfully",
-    product,
+    products,
   });
 });
 
-app.delete("/products/:id", (req, res) => {
-  const { id } = req.params;
-  const productIndex = products.findIndex((product) => product.id == id);
+app.delete("/products/:id", (req, res, next) => {
+  const id = req.params.id;
+  const updatedProducts = [];
+  let deletedProduct;
 
-  if (productIndex === -1) {
-    return res.status(404).json({
-      message: `Product with ID ${id} not found`,
-    });
+  for (let i = 0; i < products.length; i++) {
+    if (products[i].id != id) {
+      updatedProducts.push(products[i]);
+    } else {
+      deletedProduct = products[i];
+    }
   }
 
-  const deletedProduct = products.splice(productIndex, 1)[0];
-  res.json({
-    message: "Product deleted successfully",
-    deletedProduct,
-  });
+  if (!deletedProduct) {
+    res.status(404).send(`Product with ID ${id} not found`);
+    return;
+  }
+
+  products.length = 0;
+  products.push(...updatedProducts);
+
+  res.send({ message: "Product deleted successfully", deletedProduct });
 });
 
 app.listen(3000, () => {
